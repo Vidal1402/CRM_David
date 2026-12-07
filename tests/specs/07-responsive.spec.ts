@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { fillCoreStep2, reachStep4LoggedIn, setScenario, SHOTS } from '../helpers';
+import { fillCoreStep2, setScenario, SHOTS, stubOwnerLogin } from '../helpers';
 import path from 'node:path';
 
 const VIEWPORTS = [
@@ -13,7 +13,7 @@ for (const vp of VIEWPORTS) {
     await setScenario(page, 'default');
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto('/setup');
-    await expect(page.getByRole('heading', { name: 'WhatsApp Hub' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Agentise CRM' })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
@@ -34,14 +34,19 @@ for (const vp of VIEWPORTS) {
     expect(overflow, `horizontal overflow at ${vp.name}px`).toBeLessThanOrEqual(1);
   });
 
-  test(`@${vp.name}: Step 4 has no horizontal overflow`, async ({ page }) => {
-    await setScenario(page, 'default');
+  test(`@${vp.name}: Step 3 has no horizontal overflow`, async ({ page }) => {
+    await setScenario(page, 'deploy-pending');
+    await stubOwnerLogin(page);
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await reachStep4LoggedIn(page);
+    await page.goto('/setup');
+    await page.getByRole('button', { name: /Ja tenho tudo isso/ }).click();
+    await fillCoreStep2(page);
+    await page.getByRole('button', { name: 'Configurar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bootstrap' })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
-    await page.screenshot({ path: path.join(SHOTS, `resp-step4-${vp.name}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(SHOTS, `resp-step3-${vp.name}.png`), fullPage: true });
     expect(overflow, `horizontal overflow at ${vp.name}px`).toBeLessThanOrEqual(1);
   });
 }

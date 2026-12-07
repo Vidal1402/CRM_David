@@ -21,7 +21,7 @@ export async function setScenario(page: Page, scenario: string) {
   await page.setExtraHTTPHeaders({ 'x-shim-scenario': scenario });
 }
 
-// Stub Supabase GoTrue sign-in so Step 4 can mint an owner session offline.
+// Stub Supabase GoTrue sign-in so bootstrap can mint an owner session offline.
 export async function stubOwnerLogin(page: Page, opts: { fail?: boolean } = {}) {
   await page.route('**/auth/v1/token**', async (route) => {
     if (opts.fail) {
@@ -51,6 +51,16 @@ export async function stubOwnerLogin(page: Page, opts: { fail?: boolean } = {}) 
   });
 }
 
+// Persist core Supabase creds so a post-bootstrap /dashboard reload stays
+// configured (test Vite config forces VITE_* empty). Call AFTER /setup is
+// already showing — seeding earlier makes RedirectIfConfigured bounce to login.
+export async function seedConfiguredCredentialsNow(page: Page) {
+  await page.evaluate((core) => {
+    window.localStorage.setItem('supabase_url', core.supabase_url);
+    window.localStorage.setItem('supabase_anon_key', core.supabase_anon_key);
+  }, CORE);
+}
+
 // Time how long the wizard card takes to become visible after a navigation.
 export async function timeScreen(page: Page, action: () => Promise<void>, marker: () => Promise<void>) {
   const start = Date.now();
@@ -77,37 +87,11 @@ export async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 }
 
-// Reach Step 4 with an owner session minted via the stubbed GoTrue endpoint.
-export async function reachStep4LoggedIn(page: Page) {
-  await stubOwnerLogin(page);
-  // Step 4 lands after a full reload, so the wizard reads core from localStorage.
-  // The owner login builds a Supabase client from core.supabase_url/anon_key —
-  // seed them so createClient is valid and the stubbed GoTrue route is hit.
-  await page.addInitScript((core) => {
-    window.localStorage.setItem(
-      'agentise.setup.step2',
-      JSON.stringify({
-        supabase_url: core.supabase_url,
-        supabase_anon_key: core.supabase_anon_key,
-        owner_email: core.owner_email,
-      }),
-    );
-  }, CORE);
-  await page.goto('/setup?step=4');
-  await expect(page.getByRole('heading', { name: 'APIs da aplicacao' })).toBeVisible();
-  await page.getByPlaceholder('email do owner').fill(CORE.owner_email);
-  await page.getByPlaceholder('senha do owner').fill(CORE.owner_password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  // Owner token set -> credential fields render.
-  await expect(page.getByText('Meta Phone Number ID', { exact: true })).toBeVisible();
-}
-
-// Type into a Step-4 app credential field and return its inline message text.
-export async function appFieldMessage(page: Page, key: string, value: string) {
-  const input = page.locator(`#${key}`);
-  await input.fill(value);
-  // debounce 800ms + shim round-trip
-  await page.waitForTimeout(1100);
+// After bootstrap + health 200 the wizard full-navigates to /dashboard.
+// Without a session the router may bounce to /auth/login — both mean the
+// 3-step wizard finished.
+export async function expectPostBootstrapExit(page: Page) {
+  await expect(page).toHaveURL(/\/(dashboard|auth\/login)/, { timeout: 15_000 });
 }
 
 export async function consoleErrors(page: Page) {

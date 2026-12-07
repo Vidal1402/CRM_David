@@ -3,11 +3,11 @@ import { CORE, setScenario } from '../helpers';
 
 test.beforeEach(async ({ page }) => setScenario(page, 'default'));
 
-test('dark background #0A0A0F, no light mode', async ({ page }) => {
+test('light workspace background #F7F9FC', async ({ page }) => {
   await page.goto('/setup');
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  // #0A0A0F === rgb(10, 10, 15)
-  expect(bg).toBe('rgb(10, 10, 15)');
+  // #F7F9FC === rgb(247, 249, 252)
+  expect(bg).toBe('rgb(247, 249, 252)');
 });
 
 test('primary button uses the 135deg blue gradient', async ({ page }) => {

@@ -3,10 +3,12 @@ import { CORE, setScenario, shot } from '../helpers';
 
 // Re-opening /setup for an already-configured project must hydrate from the
 // idempotent _bootstrap_state checkpoints WITHOUT re-running the real bootstrap.
+// After hydration, waitForAppLive redirects to /dashboard (then may bounce to
+// /setup when VITE_* are empty). Bootstrap heading is transient — assert via
+// network calls instead of a sticky UI state.
 test('re-opening Step 3 on a configured project hydrates without re-bootstrapping', async ({ page }) => {
   await setScenario(page, 'idempotent');
 
-  // Seed the persisted core (what the wizard writes to localStorage after Step 2).
   await page.addInitScript((core) => {
     window.localStorage.setItem(
       'agentise.setup.step2',
@@ -28,14 +30,18 @@ test('re-opening Step 3 on a configured project hydrates without re-bootstrappin
   });
 
   await page.goto('/setup?step=3');
-  await expect(page.getByRole('heading', { name: 'Bootstrap' })).toBeVisible();
+
+  // Status hydration runs; health probe follows because redeploy_triggered is set.
+  await expect.poll(() => calls.some((c) => c.includes('/api/bootstrap-status')), {
+    timeout: 10_000,
+  }).toBe(true);
+  await expect.poll(() => calls.some((c) => c === 'GET /api/health'), {
+    timeout: 10_000,
+  }).toBe(true);
+
+  // Wizard leaves ?step=3 after health 200 (dashboard, then possibly /setup).
+  await expect.poll(() => !page.url().includes('step=3'), { timeout: 15_000 }).toBe(true);
   await shot(page, 'idempotent-step3');
-
-  // The status route is consulted...
-  await expect.poll(() => calls.some((c) => c.includes('/api/bootstrap-status'))).toBe(true);
-
-  // ...and with redeploy already done + health 200 it advances to Step 4.
-  await expect(page.getByRole('heading', { name: 'APIs da aplicacao' })).toBeVisible({ timeout: 15_000 });
 
   // CRITICAL: the destructive bootstrap was never re-invoked.
   expect(calls.some((c) => c === 'POST /api/bootstrap')).toBe(false);

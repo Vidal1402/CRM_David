@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => setScenario(page, 'default'));
 
 test('Step 1 renders prep cards and the only action is advance', async ({ page }) => {
   await page.goto('/setup');
-  await expect(page.getByRole('heading', { name: 'WhatsApp Hub' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agentise CRM' })).toBeVisible();
   await expect(page.getByText('Criar projeto Supabase')).toBeVisible();
   await expect(page.getByText('Gerar PAT Supabase')).toBeVisible();
   await expect(page.getByText('Gerar Vercel Token')).toBeVisible();
@@ -44,12 +44,14 @@ test('Step 2 -> Step 1 backward navigation works (Voltar)', async ({ page }) => 
   await page.getByRole('button', { name: /Ja tenho tudo isso/ }).click();
   await expect(page.getByRole('heading', { name: 'Credenciais core' })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar' }).click();
-  await expect(page.getByRole('heading', { name: 'WhatsApp Hub' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agentise CRM' })).toBeVisible();
 });
 
-test('direct deep-link to ?step=4 shows owner login gate (cannot jump past auth)', async ({ page }) => {
+test('direct deep-link to ?step=4 falls back to Step 1 (wizard is 3 steps)', async ({ page }) => {
   await page.goto('/setup?step=4');
-  await expect(page.getByRole('heading', { name: 'APIs da aplicacao' })).toBeVisible();
-  await expect(page.getByText('Confirme o login do owner')).toBeVisible();
-  await shot(page, 'step4-login');
+  // Only ?step=3 is honored; anything else starts at Preparar.
+  await expect(page.getByRole('heading', { name: 'Agentise CRM' })).toBeVisible();
+  await expect(page.getByText('Meta Phone Number ID')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Salvar e finalizar' })).toHaveCount(0);
+  await shot(page, 'step4-gone');
 });
