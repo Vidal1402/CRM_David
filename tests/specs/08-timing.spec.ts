@@ -1,15 +1,22 @@
 import { test, expect } from '@playwright/test';
-import { fillCoreStep2, setScenario } from '../helpers';
+import {
+  fillCoreStep2,
+  expectPostBootstrapExit,
+  seedConfiguredCredentialsNow,
+  setScenario,
+  stubOwnerLogin,
+} from '../helpers';
 
 const BUDGET_MS = 2000;
 
 test('per-screen load timing (flag > 2s)', async ({ page }) => {
   await setScenario(page, 'default');
+  await stubOwnerLogin(page);
   const timings: Record<string, number> = {};
 
   let t = Date.now();
   await page.goto('/setup');
-  await expect(page.getByRole('heading', { name: 'WhatsApp Hub' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agentise CRM' })).toBeVisible();
   timings['step1'] = Date.now() - t;
 
   t = Date.now();
@@ -23,9 +30,10 @@ test('per-screen load timing (flag > 2s)', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Bootstrap' })).toBeVisible();
   timings['step3'] = Date.now() - t;
 
+  await seedConfiguredCredentialsNow(page);
   t = Date.now();
-  await expect(page.getByRole('heading', { name: 'APIs da aplicacao' })).toBeVisible({ timeout: 15_000 });
-  timings['step4(after bootstrap+health)'] = Date.now() - t;
+  await expectPostBootstrapExit(page);
+  timings['exit(after bootstrap+health)'] = Date.now() - t;
 
   for (const [screen, ms] of Object.entries(timings)) {
     test.info().annotations.push({
